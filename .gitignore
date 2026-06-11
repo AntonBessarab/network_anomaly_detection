@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+ENV/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Streamlit / logs
+.streamlit_logs/
+*.log
+streamlit_app.err.log
+streamlit_app.out.log
+streamlit_balance_app_8502.err.log
+streamlit_balance_app_8502.out.log
+
+# Data
+data/raw/
+data/processed/*.csv
+!data/processed/sample_traffic.csv
+
+# Models
+models/
+*.joblib
+*.pt
+*.pth
+
+# Old archives
+_archive_old_artifacts/
+
+# Temporary files
+*.tmp
+*.bak

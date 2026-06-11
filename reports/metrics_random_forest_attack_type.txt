@@ -1,0 +1,31 @@
+Model: Random Forest
+Balancing method: SMOTE
+SMOTE ratio: 0.3
+Class weight: None
+Accuracy: 0.998525
+Macro Precision: 0.826490
+Macro Recall: 0.853124
+Macro F1-score: 0.837315
+Weighted Precision: 0.998612
+Weighted Recall: 0.998525
+Weighted F1-score: 0.998553
+Training time: 21.503738 seconds
+Prediction time: 0.185732 seconds
+Prediction time per record: 0.000004643 seconds
+
+Classification Report:
+              precision    recall  f1-score   support
+
+      Normal       1.00      1.00      1.00     33244
+        DDoS       1.00      1.00      1.00      2031
+         DoS       1.00      1.00      1.00      3075
+    PortScan       0.99      1.00      1.00      1439
+  BruteForce       0.99      0.99      0.99       145
+   WebAttack       1.00      0.97      0.99        34
+         Bot       0.63      0.87      0.73        31
+       Other       0.00      0.00      0.00         1
+
+    accuracy                           1.00     40000
+   macro avg       0.83      0.85      0.84     40000
+weighted avg       1.00      1.00      1.00     40000
+

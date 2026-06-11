@@ -1,0 +1,23 @@
+SMOTE distribution report
+SMOTE ratio: 0.3
+k_neighbors: 2
+
+Before SMOTE:
+Normal        132978
+DDoS            8125
+DoS            12297
+PortScan        5757
+BruteForce       581
+WebAttack        136
+Bot              123
+Other              3
+
+After SMOTE:
+Normal        132978
+DDoS           39893
+DoS            39893
+PortScan       39893
+BruteForce     39893
+WebAttack      39893
+Bot            39893
+Other          39893
