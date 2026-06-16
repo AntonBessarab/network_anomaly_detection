@@ -2,16 +2,17 @@ Model: SVM
 Balancing method: SMOTE
 SMOTE ratio: 0.3
 Class weight: None
-Accuracy: 0.884550
-Macro Precision: 0.504331
-Macro Recall: 0.837659
-Macro F1-score: 0.547972
-Weighted Precision: 0.966774
-Weighted Recall: 0.884550
-Weighted F1-score: 0.919574
-Training time: 1233.176579 seconds
-Prediction time: 0.013858 seconds
-Prediction time per record: 0.000000346 seconds
+Accuracy: 0.886725
+Macro Precision: 0.500098
+Macro Recall: 0.837986
+Macro F1-score: 0.544617
+Weighted Precision: 0.966675
+Weighted Recall: 0.886725
+Weighted F1-score: 0.920727
+Training time: 1903.051518 seconds
+Prediction time: 0.077054 seconds
+Prediction time per record: 0.000001926 seconds
+
 
 Classification Report:
               precision    recall  f1-score   support
@@ -20,12 +21,12 @@ Classification Report:
         DDoS       0.78      1.00      0.88      2031
          DoS       0.92      0.93      0.92      3075
     PortScan       0.72      1.00      0.84      1439
-  BruteForce       0.56      0.97      0.71       145
+  BruteForce       0.53      0.97      0.68       145
    WebAttack       0.04      1.00      0.08        34
          Bot       0.01      0.94      0.03        31
        Other       0.00      0.00      0.00         1
 
-    accuracy                           0.88     40000
-   macro avg       0.50      0.84      0.55     40000
-weighted avg       0.97      0.88      0.92     40000
+    accuracy                           0.89     40000
+   macro avg       0.50      0.84      0.54     40000
+weighted avg       0.97      0.89      0.92     40000
 

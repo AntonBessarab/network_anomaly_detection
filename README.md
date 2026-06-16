@@ -89,7 +89,7 @@ python src/prepare_data.py --sample 200000
 Основна команда:
 
 ```bash
-python src/train_models.py --sample 200000 --models random_forest svm mlp --epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-log-every 10 --smote-ratio 0.3
+python src/train_models.py --sample 200000 --models random_forest svm mlp --epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-patience 20 --smote-ratio 0.3
 ```
 
 Параметри:
@@ -99,7 +99,7 @@ python src/train_models.py --sample 200000 --models random_forest svm mlp --epoc
 - `--epochs 100` - кількість епох PyTorch MLP;
 - `--batch-size 512` - batch size для PyTorch MLP;
 - `--learning-rate 0.001` - learning rate для Adam;
-- `--mlp-log-every 10` - логування MLP кожні 10 епох;
+- `--mlp-patience 20` - early stopping для MLP за `val_macro_f1`; значення `0` вимикає early stopping;
 - `--smote-ratio 0.3` - максимальне збільшення менших класів до `0.3` від найбільшого класу.
 
 ## Артефакти Моделей

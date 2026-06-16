@@ -4,11 +4,11 @@
         DDoS       0.78      1.00      0.88      2031
          DoS       0.92      0.93      0.92      3075
     PortScan       0.72      1.00      0.84      1439
-  BruteForce       0.56      0.97      0.71       145
+  BruteForce       0.53      0.97      0.68       145
    WebAttack       0.04      1.00      0.08        34
          Bot       0.01      0.94      0.03        31
        Other       0.00      0.00      0.00         1
 
-    accuracy                           0.88     40000
-   macro avg       0.50      0.84      0.55     40000
-weighted avg       0.97      0.88      0.92     40000
+    accuracy                           0.89     40000
+   macro avg       0.50      0.84      0.54     40000
+weighted avg       0.97      0.89      0.92     40000

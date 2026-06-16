@@ -298,9 +298,20 @@ def evaluate_and_save(
     training_time: float,
     prediction_time: float,
     smote_ratio: float,
+    best_info: dict[str, float | int | str] | None = None,
 ) -> dict[str, float | str]:
     metrics = build_metrics_row(spec, y_true, y_pred, labels, training_time, prediction_time)
     report_text = classification_report(y_true, y_pred, labels=labels, zero_division=0)
+    best_text = ""
+    if best_info is not None:
+        best_text = (
+            "\nBest checkpoint:\n"
+            f"Best epoch: {best_info['best_epoch']}\n"
+            f"Best selection metric: {best_info['best_selection_metric']}\n"
+            f"Best validation macro F1: {float(best_info['best_val_macro_f1']):.6f}\n"
+            f"Best validation weighted F1: {float(best_info['best_val_weighted_f1']):.6f}\n"
+            f"Best validation accuracy: {float(best_info['best_val_accuracy']):.6f}\n"
+        )
     metrics_text = (
         f"Model: {spec.display_name}\n"
         "Balancing method: SMOTE\n"
@@ -316,6 +327,7 @@ def evaluate_and_save(
         f"Training time: {metrics['training_time_seconds']:.6f} seconds\n"
         f"Prediction time: {metrics['prediction_time_seconds']:.6f} seconds\n"
         f"Prediction time per record: {metrics['prediction_time_per_record_seconds']:.9f} seconds\n\n"
+        f"{best_text}\n"
         "Classification Report:\n"
         f"{report_text}\n"
     )
@@ -427,7 +439,7 @@ def train_mlp_model(
     epochs: int,
     batch_size: int,
     learning_rate: float,
-    mlp_log_every: int,
+    mlp_patience: int | None,
     smote_ratio: float,
 ) -> dict[str, float | str]:
     try:
@@ -453,7 +465,7 @@ def train_mlp_model(
         epochs=epochs,
         batch_size=batch_size,
         learning_rate=learning_rate,
-        log_every=mlp_log_every,
+        patience=mlp_patience,
     )
 
     start = time.perf_counter()
@@ -465,8 +477,7 @@ def train_mlp_model(
     prediction_time = time.perf_counter() - start
     y_pred_labels = label_encoder.inverse_transform(y_pred_encoded.astype(int)).tolist()
 
-    print(f"PyTorch MLP завершено за {train_result.training_time_seconds:.2f} с", flush=True)
-    return evaluate_and_save(
+    metrics = evaluate_and_save(
         MODEL_SPECS["mlp"],
         y_test_labels,
         y_pred_labels,
@@ -474,7 +485,23 @@ def train_mlp_model(
         train_result.training_time_seconds,
         prediction_time,
         smote_ratio,
+        best_info={
+            "best_epoch": train_result.best_epoch,
+            "best_selection_metric": train_result.best_selection_metric,
+            "best_val_macro_f1": train_result.best_val_macro_f1,
+            "best_val_weighted_f1": train_result.best_val_weighted_f1,
+            "best_val_accuracy": train_result.best_val_accuracy,
+        },
     )
+    print("PyTorch MLP training completed.", flush=True)
+    print(f"Best epoch: {train_result.best_epoch}", flush=True)
+    print(f"Best val macro F1: {train_result.best_val_macro_f1:.6f}", flush=True)
+    print(f"Best val weighted F1: {train_result.best_val_weighted_f1:.6f}", flush=True)
+    print(f"Best val accuracy: {train_result.best_val_accuracy:.6f}", flush=True)
+    print(f"Test accuracy: {metrics['accuracy']:.6f}", flush=True)
+    print(f"Test macro F1: {metrics['macro_f1_score']:.6f}", flush=True)
+    print(f"Test weighted F1: {metrics['weighted_f1_score']:.6f}", flush=True)
+    return metrics
 
 
 def train_models(
@@ -483,7 +510,7 @@ def train_models(
     epochs: int = 100,
     batch_size: int = 512,
     learning_rate: float = 0.001,
-    mlp_log_every: int = 10,
+    mlp_patience: int | None = 20,
     smote_ratio: float = 0.3,
 ) -> pd.DataFrame:
     ensure_directories()
@@ -576,7 +603,7 @@ def train_models(
         comparison_rows.append(
             train_supervised_model(
                 MODEL_SPECS["svm"],
-                LinearSVC(class_weight=None, max_iter=5000, random_state=42),
+                LinearSVC(class_weight=None, max_iter=10000, random_state=42),
                 MODELS_DIR / "svm_attack_type_model.joblib",
                 x_train_scaled_smote,
                 x_test_scaled,
@@ -598,7 +625,7 @@ def train_models(
                 epochs,
                 batch_size,
                 learning_rate,
-                mlp_log_every,
+                mlp_patience,
                 smote_ratio,
             )
         )
@@ -619,7 +646,12 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=100, help="Кількість епох для PyTorch MLP")
     parser.add_argument("--batch-size", type=int, default=512, help="Batch size для PyTorch MLP")
     parser.add_argument("--learning-rate", type=float, default=0.001, help="Learning rate для PyTorch MLP")
-    parser.add_argument("--mlp-log-every", type=int, default=10, help="Як часто логувати метрики MLP за епохами")
+    parser.add_argument(
+        "--mlp-patience",
+        type=int,
+        default=20,
+        help="Early stopping patience для PyTorch MLP за val_macro_f1. 0 вимикає early stopping.",
+    )
     parser.add_argument("--smote-ratio", type=float, default=0.3, help="Цільовий ratio для SMOTE від найбільшого класу")
     args = parser.parse_args()
 
@@ -629,7 +661,7 @@ def main() -> None:
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
-        mlp_log_every=args.mlp_log_every,
+        mlp_patience=None if args.mlp_patience <= 0 else args.mlp_patience,
         smote_ratio=args.smote_ratio,
     )
 

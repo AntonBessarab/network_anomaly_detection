@@ -103,7 +103,7 @@ def load_artifacts(model_name: str | None = None, model_key: str | None = None) 
         raise FileNotFoundError(
             f"Модель '{option['display_name']}' ще не навчена або відсутні спільні артефакти: {missing_names}. "
             "Запустіть: python src/train_models.py --sample 200000 --models random_forest svm mlp "
-            "--epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-log-every 10 --smote-ratio 0.3"
+            "--epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-patience 20 --smote-ratio 0.3"
         )
 
     artifacts: dict[str, Any] = {

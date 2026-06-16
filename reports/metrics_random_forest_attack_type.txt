@@ -9,9 +9,10 @@ Macro F1-score: 0.837315
 Weighted Precision: 0.998612
 Weighted Recall: 0.998525
 Weighted F1-score: 0.998553
-Training time: 21.503738 seconds
-Prediction time: 0.185732 seconds
-Prediction time per record: 0.000004643 seconds
+Training time: 15.756729 seconds
+Prediction time: 0.112238 seconds
+Prediction time per record: 0.000002806 seconds
+
 
 Classification Report:
               precision    recall  f1-score   support

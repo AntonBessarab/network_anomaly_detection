@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,11 @@ from torch.utils.data import DataLoader, TensorDataset
 class PyTorchMLPTrainingResult:
     training_time_seconds: float
     history: pd.DataFrame
+    best_epoch: int
+    best_val_macro_f1: float
+    best_val_weighted_f1: float
+    best_val_accuracy: float
+    best_selection_metric: str
 
 
 class MLPNetwork(nn.Module):
@@ -141,13 +147,19 @@ def compute_history_metrics(
     }
 
 
-def save_training_curves(history: pd.DataFrame, report_dir: Path) -> None:
+def add_best_epoch_marker(ax, best_epoch: int | None) -> None:
+    if best_epoch is not None:
+        ax.axvline(best_epoch, color="#c44e52", linestyle="--", linewidth=1.4, label=f"Best epoch {best_epoch}")
+
+
+def save_training_curves(history: pd.DataFrame, report_dir: Path, best_epoch: int | None = None) -> None:
     if history.empty:
         return
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
     ax.plot(history["epoch"], history["train_accuracy"], marker="o", label="Train accuracy")
     ax.plot(history["epoch"], history["val_accuracy"], marker="o", label="Validation accuracy")
+    add_best_epoch_marker(ax, best_epoch)
     ax.set_title("MLP Training Accuracy")
     ax.set_xlabel("Epoch")
     ax.set_ylabel("Accuracy")
@@ -163,6 +175,7 @@ def save_training_curves(history: pd.DataFrame, report_dir: Path) -> None:
     ax.plot(history["epoch"], history["val_macro_f1"], marker="o", label="Validation macro F1")
     ax.plot(history["epoch"], history["train_weighted_f1"], marker="o", label="Train weighted F1")
     ax.plot(history["epoch"], history["val_weighted_f1"], marker="o", label="Validation weighted F1")
+    add_best_epoch_marker(ax, best_epoch)
     ax.set_title("MLP Training F1")
     ax.set_xlabel("Epoch")
     ax.set_ylabel("F1-score")
@@ -175,6 +188,7 @@ def save_training_curves(history: pd.DataFrame, report_dir: Path) -> None:
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
     ax.plot(history["epoch"], history["loss"], marker="o", label="Train loss")
+    add_best_epoch_marker(ax, best_epoch)
     ax.set_title("MLP Training Loss")
     ax.set_xlabel("Epoch")
     ax.set_ylabel("Loss")
@@ -196,7 +210,7 @@ def train_pytorch_mlp(
     epochs: int = 100,
     batch_size: int = 512,
     learning_rate: float = 0.001,
-    log_every: int = 10,
+    patience: int | None = 20,
     hidden_layers: tuple[int, int, int] = (128, 64, 32),
     dropout: float = 0.2,
 ) -> PyTorchMLPTrainingResult:
@@ -223,7 +237,14 @@ def train_pytorch_mlp(
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
     labels = np.arange(num_classes)
     history_rows: list[dict[str, float | int]] = []
-    log_every = max(1, int(log_every))
+    effective_patience = None if patience is None or patience <= 0 else int(patience)
+    best_epoch = 0
+    best_val_macro_f1 = -1.0
+    best_val_weighted_f1 = 0.0
+    best_val_accuracy = 0.0
+    best_state_dict: dict[str, torch.Tensor] | None = None
+    epochs_without_improvement = 0
+    best_selection_metric = "val_macro_f1"
 
     start = time.perf_counter()
     for epoch in range(1, epochs + 1):
@@ -244,32 +265,55 @@ def train_pytorch_mlp(
             total_records += int(batch_x.size(0))
 
         avg_loss = total_loss / total_records if total_records else 0.0
-        if epoch == 1 or epoch % log_every == 0 or epoch == epochs:
-            metrics = compute_history_metrics(
-                model,
-                x_mlp_train,
-                y_mlp_train,
-                x_mlp_val,
-                y_mlp_val,
-                labels,
-                batch_size,
-                device,
-            )
-            row = {"epoch": epoch, **metrics, "loss": avg_loss}
-            history_rows.append(row)
+        metrics = compute_history_metrics(
+            model,
+            x_mlp_train,
+            y_mlp_train,
+            x_mlp_val,
+            y_mlp_val,
+            labels,
+            batch_size,
+            device,
+        )
+        current_val_macro_f1 = float(metrics["val_macro_f1"])
+        is_best_epoch = current_val_macro_f1 > best_val_macro_f1
+        if is_best_epoch:
+            best_epoch = epoch
+            best_val_macro_f1 = current_val_macro_f1
+            best_val_weighted_f1 = float(metrics["val_weighted_f1"])
+            best_val_accuracy = float(metrics["val_accuracy"])
+            best_state_dict = deepcopy({key: value.detach().cpu() for key, value in model.state_dict().items()})
+            epochs_without_improvement = 0
+        else:
+            epochs_without_improvement += 1
+
+        row = {"epoch": epoch, **metrics, "loss": avg_loss, "is_best_epoch": is_best_epoch}
+        history_rows.append(row)
+
+        if effective_patience is not None and epochs_without_improvement >= effective_patience:
             print(
-                f"Epoch {epoch}/{epochs} | "
-                f"Train acc: {row['train_accuracy']:.4f} | Val acc: {row['val_accuracy']:.4f} | "
-                f"Train macro F1: {row['train_macro_f1']:.4f} | Val macro F1: {row['val_macro_f1']:.4f} | "
-                f"Train weighted F1: {row['train_weighted_f1']:.4f} | Val weighted F1: {row['val_weighted_f1']:.4f} | "
-                f"Loss: {row['loss']:.6f}",
+                f"Early stopping: val_macro_f1 не покращувався {effective_patience} епох. "
+                f"Best epoch: {best_epoch}",
                 flush=True,
             )
+            break
 
     training_time = time.perf_counter() - start
     history = pd.DataFrame(history_rows)
+    if not history.empty and best_epoch:
+        history["is_best_epoch"] = history["epoch"] == best_epoch
     history.to_csv(report_dir / "training_history_mlp.csv", index=False)
-    save_training_curves(history, report_dir)
+    save_training_curves(history, report_dir, best_epoch=best_epoch or None)
+
+    if best_state_dict is None:
+        best_state_dict = deepcopy({key: value.detach().cpu() for key, value in model.state_dict().items()})
+        best_epoch = int(history.iloc[-1]["epoch"]) if not history.empty else epochs
+        best_val_macro_f1 = float(history.iloc[-1]["val_macro_f1"]) if not history.empty else 0.0
+        best_val_weighted_f1 = float(history.iloc[-1]["val_weighted_f1"]) if not history.empty else 0.0
+        best_val_accuracy = float(history.iloc[-1]["val_accuracy"]) if not history.empty else 0.0
+
+    model.load_state_dict(best_state_dict)
+    model.eval()
 
     metadata = {
         "num_features": num_features,
@@ -278,13 +322,29 @@ def train_pytorch_mlp(
         "dropout": dropout,
         "label_classes": label_classes,
         "epochs": epochs,
+        "total_epochs": epochs,
+        "epochs_trained": int(history["epoch"].max()) if not history.empty else 0,
         "batch_size": batch_size,
         "learning_rate": learning_rate,
         "smote_ratio": smote_ratio,
+        "patience": effective_patience,
+        "best_epoch": best_epoch,
+        "best_selection_metric": best_selection_metric,
+        "best_val_macro_f1": best_val_macro_f1,
+        "best_val_weighted_f1": best_val_weighted_f1,
+        "best_val_accuracy": best_val_accuracy,
     }
     torch.save(model.state_dict(), model_path)
     joblib.dump(metadata, metadata_path)
-    return PyTorchMLPTrainingResult(training_time_seconds=training_time, history=history)
+    return PyTorchMLPTrainingResult(
+        training_time_seconds=training_time,
+        history=history,
+        best_epoch=best_epoch,
+        best_val_macro_f1=best_val_macro_f1,
+        best_val_weighted_f1=best_val_weighted_f1,
+        best_val_accuracy=best_val_accuracy,
+        best_selection_metric=best_selection_metric,
+    )
 
 
 def load_pytorch_mlp(

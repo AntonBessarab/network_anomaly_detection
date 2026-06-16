@@ -8,6 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import joblib
 import matplotlib
 
 matplotlib.use("Agg")
@@ -243,7 +244,14 @@ def render_training_tab() -> None:
         format="%.4f",
     )
 
-    mlp_log_every = st.number_input("mlp_log_every", min_value=1, max_value=100, value=10, step=1)
+    mlp_patience = st.number_input(
+        "mlp_patience",
+        min_value=0,
+        max_value=200,
+        value=20,
+        step=1,
+        help="0 вимикає early stopping. За замовчуванням MLP зупиняється, якщо val_macro_f1 не покращується 20 епох.",
+    )
     with st.expander("Додаткові параметри"):
         smote_ratio = st.number_input(
             "smote_ratio",
@@ -285,8 +293,8 @@ def render_training_tab() -> None:
             str(int(batch_size)),
             "--learning-rate",
             str(float(learning_rate)),
-            "--mlp-log-every",
-            str(int(mlp_log_every)),
+            "--mlp-patience",
+            str(int(mlp_patience)),
             "--smote-ratio",
             str(float(smote_ratio)),
         ]
@@ -305,6 +313,15 @@ def render_training_tab() -> None:
             st.success(f"Навчання завершено за {elapsed:.2f} с.")
             st.info(f"Моделі: {MODELS_DIR}")
             st.info(f"Звіти: {REPORTS_DIR}")
+            metadata_path = MODELS_DIR / "mlp_attack_type_metadata.joblib"
+            if "mlp" in selected_models and metadata_path.exists():
+                metadata = joblib.load(metadata_path)
+                st.info(
+                    "Best MLP checkpoint: "
+                    f"epoch {metadata.get('best_epoch')} | "
+                    f"{metadata.get('best_selection_metric', 'val_macro_f1')}="
+                    f"{float(metadata.get('best_val_macro_f1', 0.0)):.6f}"
+                )
         else:
             st.error(f"Навчання завершилося з помилкою. Код повернення: {return_code}")
 
@@ -316,7 +333,7 @@ def render_comparison_tab() -> None:
         st.info("Звіт порівняння ще не створено.")
         st.code(
             "python src/train_models.py --sample 200000 --models random_forest svm mlp "
-            "--epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-log-every 10 --smote-ratio 0.3",
+            "--epochs 100 --batch-size 512 --learning-rate 0.001 --mlp-patience 20 --smote-ratio 0.3",
             language="bash",
         )
         return
